@@ -186,7 +186,7 @@ export function GuardianDashboard() {
           <p className="kicker">KIDYCODE GROWN-UPS</p>
           <h1>Follow a learner&apos;s progress</h1>
           <p className="guardian-lede">
-            Sign in using a one-time code sent to your email. Children keep their separate learner access.
+            Sign in with your KidyCode account to see connected learners. Children keep their separate learner access.
           </p>
           <a className="primary-button" href={SIGN_IN_PATH}>Sign in with email</a>
           <p className="guardian-quiet">

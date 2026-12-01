@@ -67,7 +67,7 @@ export async function establishGuardian(
  * names the platform path so the interface can offer a real way back in. */
 export function guardianUnauthorized(): Response {
   return Response.json(
-    { error: "Sign in with ChatGPT to use a grown-up account.", signInPath: GUARDIAN_SIGN_IN_PATH },
+    { error: "Sign in to your KidyCode account to continue.", signInPath: GUARDIAN_SIGN_IN_PATH },
     { status: 401 },
   );
 }

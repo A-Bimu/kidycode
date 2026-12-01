@@ -1,101 +1,155 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import Link from "next/link";
 
-type Mode = "email" | "code";
+type Mode = "sign-in" | "sign-up" | "confirm-email" | "start-reset" | "finish-reset";
+type Action = Mode | "resend-confirmation";
+
+const copy: Record<Mode, { title: string; button: string }> = {
+  "sign-in": { title: "Sign in to KidyCode", button: "Sign in" },
+  "sign-up": { title: "Create a grown-up account", button: "Create account" },
+  "confirm-email": { title: "Verify your email", button: "Verify and sign in" },
+  "start-reset": { title: "Reset your password", button: "Email me a reset code" },
+  "finish-reset": { title: "Choose a new password", button: "Save new password" },
+};
 
 export default function AdultLoginPage() {
-  const [mode, setMode] = useState<Mode>("email");
+  const [mode, setMode] = useState<Mode>("sign-in");
   const [email, setEmail] = useState("");
-  const [code, setCode] = useState("");
-  const [isAdult, setIsAdult] = useState(false);
+  const [password, setPassword] = useState("");
+  const [token, setToken] = useState("");
+  const [adultConfirmation, setAdultConfirmation] = useState(false);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
-  async function requestCode(event: React.FormEvent) {
-    event.preventDefault();
-    if (!isAdult) { setError("This sign-in is for grown-ups aged 18 or older."); return; }
+  const needsCode = mode === "confirm-email" || mode === "finish-reset";
+  const needsNewPassword = mode === "sign-up" || mode === "finish-reset";
+  const needsPassword = mode === "sign-in" || needsNewPassword;
+
+  function changeMode(next: Mode, notice = "") {
+    setMode(next);
+    setPassword("");
+    setToken("");
+    setAdultConfirmation(false);
+    setError("");
+    setMessage(notice);
+  }
+
+  async function submit(action: Action) {
     setWorking(true);
     setError("");
     setMessage("");
     try {
-      const response = await fetch("/api/adult-auth/start", {
+      const response = await fetch("/api/adult-auth/password", {
         method: "POST",
         headers: { "content-type": "application/json" },
         credentials: "same-origin",
-        body: JSON.stringify({ email, adultConfirmation: true }),
+        body: JSON.stringify({ action, email, password, token, adultConfirmation }),
       });
-      const data = await response.json() as { error?: string; message?: string };
-      if (!response.ok) throw new Error(data.error || "The email could not be sent.");
-      setMode("code");
-      setMessage(data.message || "Check your email for the one-time code.");
+      const data = await response.json() as { error?: string; needsConfirmation?: boolean };
+      if (data.needsConfirmation) {
+        changeMode("confirm-email", "Enter your email confirmation code or request a new one.");
+        return;
+      }
+      if (!response.ok) throw new Error(data.error || "Try again in a moment.");
+
+      switch (action) {
+        case "sign-in":
+        case "confirm-email":
+          window.location.assign("/guardian");
+          break;
+        case "sign-up":
+        case "resend-confirmation":
+          changeMode("confirm-email", "If your account needs confirmation, check your email for the code.");
+          break;
+        case "start-reset":
+          changeMode("finish-reset", "If an account uses this address, check your email for the reset code.");
+          break;
+        case "finish-reset":
+          changeMode("sign-in", "Password updated. Sign in with your new password.");
+          break;
+      }
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "The email could not be sent.");
-    } finally { setWorking(false); }
+      setError(failure instanceof Error ? failure.message : "Try again in a moment.");
+    } finally {
+      setWorking(false);
+    }
   }
 
-  async function verifyCode(event: React.FormEvent) {
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setWorking(true);
-    setError("");
-    try {
-      const response = await fetch("/api/adult-auth/verify", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({ email, token: code }),
-      });
-      const data = await response.json() as { error?: string };
-      if (!response.ok) throw new Error(data.error || "The code could not be verified.");
-      window.location.assign("/guardian");
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "The code could not be verified.");
-    } finally { setWorking(false); }
+    void submit(mode);
   }
 
   return (
     <main className="guardian-page">
       <section className="guardian-head" style={{ maxWidth: "560px", margin: "0 auto", paddingBlock: "5rem" }}>
-        <p className="kicker">KIDYCODE GROWN-UPS</p>
-        <h1>Sign in to follow their progress</h1>
-        <p className="guardian-lede">This secure sign-in is for parents, guardians and educators. Children use their own learner access.</p>
+        <h1>{copy[mode].title}</h1>
+        {mode === "sign-in" && (
+          <p className="guardian-lede">Parents, guardians and educators can sign in to see connected learners.</p>
+        )}
 
-        <form onSubmit={mode === "email" ? requestCode : verifyCode} style={{ display: "grid", gap: "1rem", marginBlock: "2rem" }}>
-          <label htmlFor="adult-email">Your email address</label>
+        <form onSubmit={handleSubmit} style={{ display: "grid", gap: "1rem", marginBlock: "2rem" }} aria-busy={working}>
+          <label htmlFor="adult-email">Email address</label>
           <input
             id="adult-email" name="email" type="email" required autoComplete="email"
             value={email} onChange={event => setEmail(event.target.value)}
-            disabled={working || mode === "code"} maxLength={254}
-            placeholder="you@example.com"
+            readOnly={working || needsCode} maxLength={254}
           />
-          {mode === "email" ? (
-            <label style={{ display: "flex", gap: "0.75rem", alignItems: "flex-start" }}>
-              <input type="checkbox" checked={isAdult} onChange={event => setIsAdult(event.target.checked)} required />
-              <span>I am 18 or older and I am signing in as a grown-up. I understand that this declaration does not itself verify guardianship.</span>
-            </label>
-          ) : (
+          {needsCode && (
             <>
-              <label htmlFor="adult-code">One-time email code</label>
+              <label htmlFor="adult-code">Email code</label>
               <input
                 id="adult-code" name="code" inputMode="numeric" autoComplete="one-time-code"
                 pattern="[0-9]{6,8}" maxLength={8} required
-                value={code} onChange={event => setCode(event.target.value.replace(/[^0-9]/g, ""))}
-                placeholder="6-digit code" disabled={working}
+                value={token} onChange={event => setToken(event.target.value.replace(/[^0-9]/g, ""))}
+                readOnly={working}
               />
             </>
           )}
+          {needsPassword && (
+            <>
+              <label htmlFor="adult-password">{needsNewPassword ? "New password" : "Password"}</label>
+              <input
+                key={mode}
+                id="adult-password" name="password" type="password" required
+                autoComplete={needsNewPassword ? "new-password" : "current-password"}
+                minLength={needsNewPassword ? 12 : undefined} maxLength={72}
+                aria-describedby={needsNewPassword ? "adult-password-hint" : undefined}
+                value={password} onChange={event => setPassword(event.target.value)} readOnly={working}
+              />
+              {needsNewPassword && <p id="adult-password-hint" className="guardian-quiet">Use at least 12 characters.</p>}
+            </>
+          )}
+          {mode === "sign-up" && (
+            <label style={{ display: "flex", gap: "0.75rem", alignItems: "flex-start" }}>
+              <input type="checkbox" checked={adultConfirmation} onChange={event => setAdultConfirmation(event.target.checked)} required disabled={working} />
+              <span>I am 18 or older.</span>
+            </label>
+          )}
           {message && <p role="status" className="guardian-quiet">{message}</p>}
           {error && <p role="alert" className="guardian-error">{error}</p>}
-          <button className="primary-button" type="submit" disabled={working || (mode === "email" && !isAdult) || (mode === "code" && code.length < 6)}>
-            {working ? "Checking..." : mode === "email" ? "Send my sign-in code" : "Verify and continue"}
+          <button className="primary-button" type="submit" disabled={working}>
+            {working ? "Please wait…" : copy[mode].button}
           </button>
-          {mode === "code" && <button className="text-button" type="button" onClick={() => {setMode("email");setCode("");setError("");setMessage("");}}>Use a different email or request a new code</button>}
+          {mode === "sign-in" ? (
+            <>
+              <button className="text-button" type="button" disabled={working} onClick={() => changeMode("sign-up")}>Create an account</button>
+              <button className="text-button" type="button" disabled={working} onClick={() => changeMode("start-reset")}>Forgot your password?</button>
+            </>
+          ) : (
+            <button className="text-button" type="button" disabled={working} onClick={() => changeMode("sign-in")}>Back to sign-in</button>
+          )}
+          {needsCode && (
+            <button className="text-button" type="button" disabled={working} onClick={() => {
+              void submit(mode === "confirm-email" ? "resend-confirmation" : "start-reset");
+            }}>Send a new code</button>
+          )}
         </form>
 
-        <p className="guardian-quiet">Only connect a learner you are authorized to support. Signing in does not grant access to any learner automatically.</p>
-        <Link href="/guardian" className="text-button">Back to grown-up dashboard</Link>
+        <Link href="/learn" className="text-button">Go to learner courses</Link>
       </section>
     </main>
   );
