@@ -24,6 +24,13 @@ In Supabase Auth, enable the email provider and **Confirm email**, and set the S
 
 For the first technical test, use an address already on the Supabase project team. The built-in sender only delivers to team members and has a low quota. Configure a dedicated email sender before opening sign-up to external users.
 
+### Enable Google for the pilot
+
+1. In Google Auth Platform, create a Web application OAuth client for KidyCode. Copy the callback URL from the Google provider settings of the KidyCode Supabase project into the client's **Authorized redirect URIs**. Keep the Google app in Testing and add the intended pilot accounts to its test users.
+2. In Supabase **Authentication → Sign In / Providers → Google**, add the OAuth client credentials and enable Google. Under **URL Configuration → Redirect URLs**, add the exact Worker callback, `https://kidycode-staging.annettemumbi1.workers.dev/api/adult-auth/google`. Keep the Site URL pointed at the Worker origin for the email flows.
+3. Set the Worker's runtime variable `KIDYCODE_GOOGLE_AUTH=1`. **Continue with Google** becomes the default grown-up sign-in option. **Use email instead** opens the existing email sign-in and recovery flows.
+4. With Cloudflare Access active, open `/guardian`, confirm you are an adult, and finish Google sign-in with a pilot account. Verify it returns to `/guardian`. For an existing grown-up account, use the same verified email and check its learner links and saved progress. Check that an adult without an institution role still cannot open an institution workspace.
+
 ## Check the private staging flow
 
 1. In an Access-authorized browser, open `/guardian` or `/institution` while signed out of KidyCode. Check that it opens `/adult-login` and returns to that page after sign-in. A verified account needs a separate institution membership to see a workspace.
