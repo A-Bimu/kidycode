@@ -20,18 +20,14 @@ In **Workers & Pages → kidycode-staging → Access**, protect **All traffic** 
 
 Add `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` to the Worker runtime variables using the dedicated KidyCode Supabase project. The staging build sets `KIDYCODE_AUTH_MODE=supabase`.
 
-In Supabase Auth, enable the email provider and **Confirm email**, and set the Site URL to the protected staging origin. Use these email templates.
-
-| Template | Subject | HTML body |
-| --- | --- | --- |
-| Confirm sign up | Verify your KidyCode email | `<p>Your KidyCode verification code is <strong>{{ .Token }}</strong>.</p><p>Enter it on KidyCode to verify your email. If you did not request a code, you can ignore this email.</p>` |
-| Reset password | Your KidyCode password reset code | `<p>Your KidyCode password reset code is <strong>{{ .Token }}</strong>.</p><p>Enter it on KidyCode to choose a new password. If you did not request a code, you can ignore this email.</p>` |
+In Supabase Auth, enable the email provider and **Confirm email**, and set the Site URL to the protected staging origin. The default confirmation and password reset emails use links. Open them in the same browser that requested them so KidyCode can complete the exchange. Existing templates that send a one-time code also work.
 
 For the first technical test, use an address already on the Supabase project team. The built-in sender only delivers to team members and has a low quota. Configure a dedicated email sender before opening sign-up to external users.
 
 ## Check the private staging flow
 
-1. At `/adult-login`, create an adult account, enter the emailed code, then sign out and back in with its password.
-2. Create two synthetic learner profiles and link each from the grown-up dashboard using its learner connection code.
-3. Save a lesson, sign in from a second browser or device, and verify both learners and the saved progress. Open the saved lesson on the new device using a learner transfer code.
-4. Reset the adult password, confirm the new password works, and check that the two connected profiles remain available.
+1. In an Access-authorized browser, open `/guardian` or `/institution` while signed out of KidyCode. Check that it opens `/adult-login` and returns to that page after sign-in. A verified account needs a separate institution membership to see a workspace.
+2. At `/adult-login`, create an adult account, open the confirmation email link in the same browser, and sign in with its password.
+3. Create two synthetic learner profiles and link each from the grown-up dashboard using its learner connection code.
+4. Save a lesson, sign in from a second browser or device, and verify both learners and the saved progress. Open the saved lesson on the new device using a learner transfer code.
+5. Reset the adult password, confirm the new password works, and check that the two connected profiles remain available.

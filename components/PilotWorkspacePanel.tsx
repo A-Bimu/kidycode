@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { adultSignInPath } from "@/lib/adult-auth-routes";
 import type { PilotWorkspace } from "@/lib/pilot-workspace";
 
 /*
@@ -26,7 +27,7 @@ export function PilotWorkspacePanel() {
       const response = await fetch("/api/institution/workspace", { headers: { accept: "application/json" } });
       const payload = await response.json().catch(() => ({}));
       if (response.status === 401) {
-        setState({ kind: "refused", message: payload.error || "Sign in to open the pilot workspace.", organisations: [] });
+        window.location.replace(adultSignInPath("/institution"));
         return;
       }
       if (!response.ok) {

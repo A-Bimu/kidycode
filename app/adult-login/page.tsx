@@ -1,31 +1,47 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { Suspense, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { adultDestination, adultSignInPath } from "@/lib/adult-auth-routes";
 
-type Mode = "sign-in" | "sign-up" | "confirm-email" | "start-reset" | "finish-reset";
+type Mode = "sign-in" | "sign-up" | "confirm-email" | "start-reset" | "finish-reset" | "finish-link-reset";
 type Action = Mode | "resend-confirmation";
 
 const copy: Record<Mode, { title: string; button: string }> = {
   "sign-in": { title: "Sign in to KidyCode", button: "Sign in" },
   "sign-up": { title: "Create a grown-up account", button: "Create account" },
-  "confirm-email": { title: "Verify your email", button: "Verify and sign in" },
-  "start-reset": { title: "Reset your password", button: "Email me a reset code" },
+  "confirm-email": { title: "Check your email", button: "Verify with a code" },
+  "start-reset": { title: "Reset your password", button: "Email me a reset link" },
   "finish-reset": { title: "Choose a new password", button: "Save new password" },
+  "finish-link-reset": { title: "Choose a new password", button: "Save new password" },
 };
 
 export default function AdultLoginPage() {
-  const [mode, setMode] = useState<Mode>("sign-in");
+  return (
+    <Suspense>
+      <AdultLoginForm />
+    </Suspense>
+  );
+}
+
+function AdultLoginForm() {
+  const search = useSearchParams();
+  const destination = adultDestination(search.get("next"));
+  const notice = search.get("notice");
+  const [mode, setMode] = useState<Mode>(notice === "reset" ? "finish-link-reset" : "sign-in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [token, setToken] = useState("");
   const [adultConfirmation, setAdultConfirmation] = useState(false);
   const [working, setWorking] = useState(false);
-  const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
+  const [error, setError] = useState(notice === "expired"
+    ? "This link could not be verified. If you already confirmed your email, you can sign in below. Otherwise, open the latest link in the browser where you requested it."
+    : "");
+  const [message, setMessage] = useState(notice === "verified" ? "Email verified. Sign in with your password." : "");
 
   const needsCode = mode === "confirm-email" || mode === "finish-reset";
-  const needsNewPassword = mode === "sign-up" || mode === "finish-reset";
+  const needsNewPassword = mode === "sign-up" || mode === "finish-reset" || mode === "finish-link-reset";
   const needsPassword = mode === "sign-in" || needsNewPassword;
 
   function changeMode(next: Mode, notice = "") {
@@ -46,11 +62,11 @@ export default function AdultLoginPage() {
         method: "POST",
         headers: { "content-type": "application/json" },
         credentials: "same-origin",
-        body: JSON.stringify({ action, email, password, token, adultConfirmation }),
+        body: JSON.stringify({ action, email, password, token, adultConfirmation, next: destination }),
       });
       const data = await response.json() as { error?: string; needsConfirmation?: boolean };
       if (data.needsConfirmation) {
-        changeMode("confirm-email", "Enter your email confirmation code or request a new one.");
+        changeMode("confirm-email", "Open your confirmation link in this browser or request a new email.");
         return;
       }
       if (!response.ok) throw new Error(data.error || "Try again in a moment.");
@@ -58,16 +74,18 @@ export default function AdultLoginPage() {
       switch (action) {
         case "sign-in":
         case "confirm-email":
-          window.location.assign("/guardian");
+          window.location.assign(destination);
           break;
         case "sign-up":
         case "resend-confirmation":
-          changeMode("confirm-email", "If your account needs confirmation, check your email for the code.");
+          changeMode("confirm-email", "If your account needs confirmation, open the link from your email in this browser.");
           break;
         case "start-reset":
-          changeMode("finish-reset", "If an account uses this address, check your email for the reset code.");
+          changeMode("finish-reset", "If an account uses this address, open the reset link from your email in this browser.");
           break;
         case "finish-reset":
+        case "finish-link-reset":
+          window.history.replaceState(null, "", adultSignInPath(destination));
           changeMode("sign-in", "Password updated. Sign in with your new password.");
           break;
       }
@@ -92,15 +110,19 @@ export default function AdultLoginPage() {
         )}
 
         <form onSubmit={handleSubmit} style={{ display: "grid", gap: "1rem", marginBlock: "2rem" }} aria-busy={working}>
-          <label htmlFor="adult-email">Email address</label>
-          <input
-            id="adult-email" name="email" type="email" required autoComplete="email"
-            value={email} onChange={event => setEmail(event.target.value)}
-            readOnly={working || needsCode} maxLength={254}
-          />
+          {mode !== "finish-link-reset" && (
+            <>
+              <label htmlFor="adult-email">Email address</label>
+              <input
+                id="adult-email" name="email" type="email" required autoComplete="email"
+                value={email} onChange={event => setEmail(event.target.value)}
+                readOnly={working || needsCode} maxLength={254}
+              />
+            </>
+          )}
           {needsCode && (
             <>
-              <label htmlFor="adult-code">Email code</label>
+              <label htmlFor="adult-code">If your email contains a code, enter it here</label>
               <input
                 id="adult-code" name="code" inputMode="numeric" autoComplete="one-time-code"
                 pattern="[0-9]{6,8}" maxLength={8} required
@@ -145,7 +167,12 @@ export default function AdultLoginPage() {
           {needsCode && (
             <button className="text-button" type="button" disabled={working} onClick={() => {
               void submit(mode === "confirm-email" ? "resend-confirmation" : "start-reset");
-            }}>Send a new code</button>
+            }}>Send a new email</button>
+          )}
+          {mode === "finish-link-reset" && (
+            <button className="text-button" type="button" disabled={working} onClick={() => changeMode("start-reset")}>
+              Request a new reset link
+            </button>
           )}
         </form>
 
