@@ -26,7 +26,7 @@ export async function POST(request: Request): Promise<Response> {
       headers: { apikey: key, "content-type": "application/json" },
       body: JSON.stringify({ email, token, type: "email" }),
       cache: "no-store",
-      redirect: "error",
+      redirect: "manual",
       signal: AbortSignal.timeout(8000),
     });
     if (!response.ok) return Response.json({ error: "The code was invalid or expired. Request a new code." }, { status: 401 });

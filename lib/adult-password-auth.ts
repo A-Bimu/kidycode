@@ -82,7 +82,8 @@ function authProvider(config: AuthConfig, fetcher: typeof fetch) {
       },
       body: JSON.stringify(body),
       cache: "no-store",
-      redirect: "error",
+      // Workers can return a redirect without following it. Only 2xx responses are accepted.
+      redirect: "manual",
       signal: AbortSignal.timeout(8000),
     });
 }

@@ -39,12 +39,13 @@ function provider(t, calls) {
     assert.equal(url.href, config.url + call.path);
     assert.equal(options.headers.apikey ?? options.headers.get?.("apikey"), config.publishableKey);
     assert.equal(options.method, call.method ?? "POST");
+    assert.equal(options.redirect, "manual", "Worker requests must never follow provider redirects");
     if (typeof call.body === "function") call.body(JSON.parse(options.body));
     else if (call.body) assert.deepEqual(JSON.parse(options.body), call.body);
     if (call.bearer) {
       assert.equal(options.headers.authorization ?? options.headers.Authorization, "Bearer " + session.access_token);
     }
-    return Response.json(call.answer ?? {}, { status: call.status ?? 200 });
+    return Response.json(call.answer ?? {}, { status: call.status ?? 200, headers: call.headers });
   };
 }
 
@@ -239,4 +240,19 @@ test("Google callbacks require the initiating browser and reject unverified iden
   assert.equal(result.status, 303);
   assert.equal(result.headers.get("location"), "/adult-login?next=%2Finstitution&notice=google-error");
   assert.ok(result.headers.getSetCookie().every(cookie => cookie.includes("Max-Age=0")));
+});
+
+test("Google callbacks never establish a session after a provider redirect", async (t) => {
+  const redirect = { status: 302, headers: { location: "https://other.example/" } };
+  for (const calls of [
+    [{ ...exchange, ...redirect }],
+    [exchange, { ...verifyUser, ...redirect }],
+  ]) {
+    const callback = new Request(`${googleEndpoint}?code=${code}`, {
+      headers: { cookie: `${googleCookieName}=${verifier}.guardian` },
+    });
+    const result = await handleAdultGoogleCallback(callback, googleConfig, provider(t, calls));
+    assert.equal(result.headers.get("location"), "/adult-login?next=%2Fguardian&notice=google-error");
+    assert.ok(result.headers.getSetCookie().every(cookie => cookie.includes("Max-Age=0")));
+  }
 });
