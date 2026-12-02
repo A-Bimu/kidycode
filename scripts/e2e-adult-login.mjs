@@ -8,7 +8,22 @@ async function send(path, options = {}) {
 
 const page = await send("/adult-login");
 assert.equal(page.status, 200, "Adult sign-in page should load");
-assert.match(await page.text(), /Sign in to follow their progress/, "Adult sign-in heading must render");
+assert.match(await page.text(), /Sign in to KidyCode/, "Adult sign-in heading must render");
+
+for (const destination of ["/guardian", "/institution"]) {
+  for (const path of [destination, `${destination}.rsc`]) {
+    const protectedPage = await send(path, { redirect: "manual" });
+    assert.equal(protectedPage.status, 307, `${path} must require adult sign-in`);
+    const location = new URL(protectedPage.headers.get("location"), base);
+    assert.equal(location.pathname, "/adult-login");
+    assert.equal(location.searchParams.get("next"), destination);
+    assert.match(protectedPage.headers.get("cache-control") || "", /no-store/);
+  }
+}
+
+const resetPage = await send("/adult-login?notice=reset");
+assert.equal(resetPage.status, 200);
+assert.match(await resetPage.text(), /Choose a new password/, "A recovery link must open the password form");
 
 const noOrigin = await send("/api/adult-auth/start", {
   method: "POST", headers: { "content-type": "application/json" },

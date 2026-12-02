@@ -4,6 +4,8 @@ import { ExperienceNav } from "@/components/ExperienceNav";
 import { PilotWorkspacePanel } from "@/components/PilotWorkspacePanel";
 import { institutionRoles } from "@/lib/institution-roles";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Institution pilot workspace | KidyCode",
   description: "The supervised workspace where a school or programme sees its cohorts, rosters and academic reviews.",

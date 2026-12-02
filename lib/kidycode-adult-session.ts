@@ -6,6 +6,7 @@
 export const ADULT_COOKIE = "__Host-kidycode-adult";
 export const LOCAL_ADULT_COOKIE = "kidycode-local-adult";
 const TOKEN_PATTERN = /^[A-Za-z0-9._~-]{1,8192}$/;
+type EmailCookie = "email-flow" | "password-recovery";
 
 export function secureRequest(request: Request): boolean {
   const url = new URL(request.url);
@@ -23,11 +24,25 @@ function cookieName(request: Request): string {
 }
 
 export function cookieToken(request: Request): string | null {
+  const token = readCookie(request, cookieName(request));
+  return token && TOKEN_PATTERN.test(token) ? token : null;
+}
+
+function readCookie(request: Request, name: string): string | null {
   if (!secureRequest(request)) return null;
-  const prefix = cookieName(request) + "=";
+  const prefix = name + "=";
   const entry = (request.headers.get("cookie") || "").split(";").map(item => item.trim()).find(part => part.startsWith(prefix));
-  const token = entry?.slice(prefix.length) || "";
-  return TOKEN_PATTERN.test(token) ? token : null;
+  return entry?.slice(prefix.length) || null;
+}
+
+export function readEmailCookie(request: Request, kind: EmailCookie): string | null {
+  return readCookie(request, `${cookieName(request)}-${kind}`);
+}
+
+export function emailCookie(request: Request, kind: EmailCookie, value: string, maxAge: number): string {
+  const flags = new URL(request.url).protocol === "https:" ? "; Secure" : "";
+  const sameSite = kind === "email-flow" ? "Lax" : "Strict";
+  return `${cookieName(request)}-${kind}=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; SameSite=${sameSite}${flags}`;
 }
 
 export function sessionCookie(request: Request, token: string, expiresIn: number): string {
