@@ -22,7 +22,7 @@ export async function POST(request: Request): Promise<Response> {
       headers: { apikey: key, "content-type": "application/json" },
       body: JSON.stringify({ email, create_user: true }),
       cache: "no-store",
-      redirect: "error",
+      redirect: "manual",
       signal: AbortSignal.timeout(8000),
     });
     if (response.status === 429) return Response.json({ error: "Please try again later." }, { status: 429 });

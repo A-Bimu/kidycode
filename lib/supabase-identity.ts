@@ -48,7 +48,7 @@ export async function verifySupabaseAdultIdentity(
     const response = await fetcher(new URL("/auth/v1/user", origin), {
       method: "GET",
       headers: { apikey: key, Authorization: `Bearer ${match[1]}` },
-      redirect: "error",
+      redirect: "manual",
       cache: "no-store",
       signal: AbortSignal.timeout(5000),
     });
