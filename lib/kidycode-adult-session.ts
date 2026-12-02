@@ -6,7 +6,7 @@
 export const ADULT_COOKIE = "__Host-kidycode-adult";
 export const LOCAL_ADULT_COOKIE = "kidycode-local-adult";
 const TOKEN_PATTERN = /^[A-Za-z0-9._~-]{1,8192}$/;
-type EmailCookie = "email-flow" | "password-recovery";
+type AuthFlowCookie = "email-flow" | "password-recovery" | "google-flow";
 
 export function secureRequest(request: Request): boolean {
   const url = new URL(request.url);
@@ -35,13 +35,13 @@ function readCookie(request: Request, name: string): string | null {
   return entry?.slice(prefix.length) || null;
 }
 
-export function readEmailCookie(request: Request, kind: EmailCookie): string | null {
+export function readAuthFlowCookie(request: Request, kind: AuthFlowCookie): string | null {
   return readCookie(request, `${cookieName(request)}-${kind}`);
 }
 
-export function emailCookie(request: Request, kind: EmailCookie, value: string, maxAge: number): string {
+export function authFlowCookie(request: Request, kind: AuthFlowCookie, value: string, maxAge: number): string {
   const flags = new URL(request.url).protocol === "https:" ? "; Secure" : "";
-  const sameSite = kind === "email-flow" ? "Lax" : "Strict";
+  const sameSite = kind === "password-recovery" ? "Strict" : "Lax";
   return `${cookieName(request)}-${kind}=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; SameSite=${sameSite}${flags}`;
 }
 

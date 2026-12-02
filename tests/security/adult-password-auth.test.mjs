@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
-import { handleAdultEmailCallback, handleAdultPasswordAuth } from "../../lib/adult-password-auth.ts";
+import {
+  handleAdultEmailCallback, handleAdultGoogleCallback, handleAdultPasswordAuth, startAdultGoogleSignIn,
+} from "../../lib/adult-password-auth.ts";
 
 const origin = "https://kidycode.example";
 const endpoint = origin + "/api/adult-auth/password";
@@ -169,4 +171,72 @@ test("a reset link uses a separate cookie and never creates a browser session", 
 
   const missing = await handleAdultPasswordAuth(request({ action: "finish-link-reset", password }), config, provider(t, []));
   assert.equal(missing.status, 401);
+});
+
+const googleConfig = { ...config, googleEnabled: true };
+const googleEndpoint = origin + "/api/adult-auth/google";
+const googleCookieName = "__Host-kidycode-adult-google-flow";
+
+function googleRequest(input, requestOrigin = origin) {
+  return new Request(googleEndpoint, {
+    method: "POST",
+    headers: { origin: requestOrigin, "content-type": "application/json" },
+    body: JSON.stringify(input),
+  });
+}
+
+test("Google sign-in requires a same-origin request, adult confirmation and an enabled provider", async () => {
+  assert.equal((await startAdultGoogleSignIn(googleRequest({ adultConfirmation: true }), config)).status, 503);
+  assert.equal((await startAdultGoogleSignIn(googleRequest({ next: "/guardian" }), googleConfig)).status, 400);
+  const crossOrigin = googleRequest({ adultConfirmation: true }, "https://other.example");
+  assert.equal((await startAdultGoogleSignIn(crossOrigin, googleConfig)).status, 403);
+});
+
+test("Google sign-in starts a PKCE flow and only remembers an allowed return page", async () => {
+  const result = await startAdultGoogleSignIn(googleRequest({
+    adultConfirmation: true, next: "//other.example",
+  }), googleConfig);
+  assert.equal(result.status, 200);
+  assert.equal(result.headers.get("cache-control"), "no-store");
+  const { authorizationUrl } = await result.json();
+  const authorize = new URL(authorizationUrl);
+  assert.equal(authorize.origin + authorize.pathname, config.url + "/auth/v1/authorize");
+  assert.equal(authorize.searchParams.get("provider"), "google");
+  assert.equal(authorize.searchParams.get("redirect_to"), googleEndpoint);
+  assert.equal(authorize.searchParams.get("code_challenge_method"), "s256");
+  const cookie = result.headers.get("set-cookie");
+  const storedVerifier = /^__Host-kidycode-adult-google-flow=([a-f0-9]{64})\.guardian;/.exec(cookie)?.[1];
+  assert.ok(storedVerifier);
+  assert.match(cookie, /Max-Age=600; HttpOnly; SameSite=Lax; Secure/);
+  assert.equal(authorize.searchParams.get("code_challenge"), createHash("sha256").update(storedVerifier).digest("base64url"));
+});
+
+test("Google's callback verifies the Supabase identity before signing in to the requested page", async (t) => {
+  const request = new Request(`${googleEndpoint}?code=${code}`, {
+    headers: { cookie: `${googleCookieName}=${verifier}.institution` },
+  });
+  const result = await handleAdultGoogleCallback(request, googleConfig, provider(t, [exchange, verifyUser]));
+  assert.equal(result.status, 200);
+  assert.equal(result.headers.get("referrer-policy"), "no-referrer");
+  const [clearFlow, adultSession] = result.headers.getSetCookie();
+  assert.match(clearFlow, /Max-Age=0; HttpOnly; SameSite=Lax; Secure/);
+  assert.match(adultSession, /^__Host-kidycode-adult=test\.access\.token;.*HttpOnly; SameSite=Strict; Secure/);
+  const html = await result.text();
+  assert.match(html, /http-equiv="refresh" content="0; url=\/institution"/);
+  assert.ok(!html.includes(session.access_token) && !html.includes(code));
+});
+
+test("Google callbacks require the initiating browser and reject unverified identities", async (t) => {
+  const noFlow = await handleAdultGoogleCallback(new Request(`${googleEndpoint}?code=${code}`), googleConfig, provider(t, []));
+  assert.equal(noFlow.headers.get("location"), "/adult-login?next=%2Fguardian&notice=google-error");
+  const request = new Request(`${googleEndpoint}?code=${code}`, {
+    headers: { cookie: `${googleCookieName}=${verifier}.institution` },
+  });
+  const result = await handleAdultGoogleCallback(request, googleConfig, provider(t, [
+    exchange,
+    { ...verifyUser, answer: { ...identity, email_confirmed_at: null } },
+  ]));
+  assert.equal(result.status, 303);
+  assert.equal(result.headers.get("location"), "/adult-login?next=%2Finstitution&notice=google-error");
+  assert.ok(result.headers.getSetCookie().every(cookie => cookie.includes("Max-Age=0")));
 });

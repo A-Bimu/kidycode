@@ -38,6 +38,7 @@ declare module "cloudflare:workers" {
     KIDYCODE_IDENTITY_TRUST?: string;
     /* Migration: provider-backed adult login. Missing mode defaults to deny. */
     KIDYCODE_AUTH_MODE?: string;
+    KIDYCODE_GOOGLE_AUTH?: string;
     SUPABASE_URL?: string;
     SUPABASE_PUBLISHABLE_KEY?: string;
   };
