@@ -23,4 +23,9 @@ export function sessionCookie(learnerId: string, accessKey: string): string {
   return `kidycode_session=${encodeURIComponent(`${learnerId}.${accessKey}`)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=15552000`;
 }
 
+/* Enrolled learners get an opaque credential without a learner identifier. */
+export function enrolledSessionCookie(accessKey: string): string {
+  return `kidycode_session=${encodeURIComponent(accessKey)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=15552000`;
+}
+
 export const clearedSessionCookie = "kidycode_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0";

@@ -37,15 +37,19 @@ export async function authenticateLearner(request: Request): Promise<{
   } catch {
     cookieParts = [];
   }
-  const learnerId = request.headers.get("x-kidycode-learner")?.trim() || cookieParts[0];
-  const accessKey = request.headers.get("x-kidycode-key")?.trim() || cookieParts[1];
-  if (!learnerId || !accessKey || accessKey.length > 128) return null;
+  const headerId = request.headers.get("x-kidycode-learner")?.trim();
+  const headerKey = request.headers.get("x-kidycode-key")?.trim();
+  const legacyCookie = cookieParts.length === 2;
+  const learnerId = headerId || (legacyCookie ? cookieParts[0] : undefined);
+  const accessKey = headerKey || (legacyCookie ? cookieParts[1] : cookieParts[0]);
+  if (!accessKey || accessKey.length > 128 || (headerKey && !headerId)) return null;
 
   const accessHash = await hashAccessKey(accessKey);
   const database = getDatabase();
-  const learner = await database
-    .prepare("SELECT id, nickname, age, theme, course_id AS courseId FROM learner_profiles WHERE id = ? AND access_hash = ?")
-    .bind(learnerId, accessHash)
+  const query = "SELECT id, nickname, age, theme, course_id AS courseId FROM learner_profiles";
+  const learner = await (learnerId
+    ? database.prepare(`${query} WHERE id = ? AND access_hash = ?`).bind(learnerId, accessHash)
+    : database.prepare(`${query} WHERE access_hash = ?`).bind(accessHash))
     .first<{
       id: string;
       nickname: string;

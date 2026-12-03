@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { clearedSessionCookie } from "@/lib/access-keys";
 import { authenticateLearner, databaseError, getDatabase, unauthorized } from "@/lib/server-database";
+import { learnerEnrolmentEnabled } from "@/lib/learner-enrolment-mode";
 
 /*
  * Permanently deleting a learner profile.
@@ -56,6 +57,9 @@ export async function DELETE(request: Request) {
     const database = getDatabase();
     /* One transaction: the learner's own rows, then the profile itself. */
     await database.batch([
+      ...(learnerEnrolmentEnabled()
+        ? [database.prepare("DELETE FROM learner_enrolments WHERE learner_id = ?").bind(learner.id)]
+        : []),
       ...LEARNER_OWNED_TABLES.map((table) =>
         database.prepare(`DELETE FROM ${table} WHERE learner_id = ?`).bind(learner.id)),
       database.prepare("DELETE FROM learner_profiles WHERE id = ?").bind(learner.id),

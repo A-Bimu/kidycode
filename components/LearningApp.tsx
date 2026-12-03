@@ -17,6 +17,7 @@ import AssessmentFlow from "@/components/AssessmentFlow";
 import { ProgressPage } from "@/components/ProgressPage";
 import { SkillsPassport } from "@/components/SkillsPassport";
 import { LessonJourney } from "@/components/LessonJourney";
+import { LearnerSignIn } from "@/components/LearnerSignIn";
 import { completionButtonReady, completionGate, hintGateOpen, initialGuidance, journeyEnabledFor, nextHintIndex, writeGuidanceOverride } from "@/lib/lesson-journey";
 import { scriptFor, type GuidanceMode } from "@/lib/lesson-scripts";
 import {
@@ -38,7 +39,6 @@ import { buildPreview, type PreviewStorage } from "@/lib/preview";
 import type { Summary } from "@/lib/summary";
 
 type Learner = {
-  id: string;
   nickname: string;
   age: number;
   theme: string;
@@ -211,7 +211,7 @@ function inferredCourseId(learner: Learner): CourseId {
   return "adults";
 }
 
-export function LearningApp({ course }: { course: CourseBundle }) {
+export function LearningApp({ course, enrolmentEnabled = false }: { course: CourseBundle; enrolmentEnabled?: boolean }) {
   const { courseFacts, stages, lessons, projectChoices } = course;
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
@@ -811,7 +811,7 @@ export function LearningApp({ course }: { course: CourseBundle }) {
   if (loadError) {
     return <main className="loading-page load-error" role="alert"><div className="loading-mark">K</div><h1>We could not open your saved course.</h1><p>{loadError}</p><button className="primary-button" type="button" onClick={() => window.location.reload()}>Try again</button></main>;
   }
-  if (!session) return <Onboarding course={course} onCreated={setSession} />;
+  if (!session) return enrolmentEnabled ? <LearnerSignIn /> : <Onboarding course={course} onCreated={setSession} />;
 
   const learnerCourseId = inferredCourseId(session.learner);
   if (learnerCourseId !== courseFacts.id) {
@@ -853,6 +853,7 @@ export function LearningApp({ course }: { course: CourseBundle }) {
       ) : view === "progress" ? (
         <ProgressPage
           course={course}
+          allowConnectionCodes={!enrolmentEnabled}
           summary={summary}
           loading={view === "progress" && summary === null && summaryError === ""}
           error={summaryError}

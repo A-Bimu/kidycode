@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { sessionCookie } from "@/lib/access-keys";
+import { enrolledSessionCookie, sessionCookie } from "@/lib/access-keys";
+import { learnerEnrolmentEnabled } from "@/lib/learner-enrolment-mode";
 import { courseRoute } from "@/lib/course-routes";
 import { normaliseConnectCode } from "@/lib/one-time-codes";
 import { databaseError, getDatabase } from "@/lib/server-database";
@@ -63,7 +64,9 @@ export async function POST(request: Request) {
       coursePath: courseRoute(outcome.courseId),
       nickname: outcome.nickname,
     });
-    response.headers.append("set-cookie", sessionCookie(outcome.learnerId, outcome.newAccessKey));
+    response.headers.append("set-cookie", learnerEnrolmentEnabled() && outcome.courseId !== "adults"
+      ? enrolledSessionCookie(outcome.newAccessKey)
+      : sessionCookie(outcome.learnerId, outcome.newAccessKey));
     return response;
   } catch (error) {
     return databaseError(error);

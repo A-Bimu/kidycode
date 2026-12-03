@@ -30,7 +30,7 @@ export default defineConfig(async () => {
           workers_dev: false,
           preview_urls: false,
           keep_vars: true,
-          vars: { KIDYCODE_AUTH_MODE: "supabase" },
+          vars: { KIDYCODE_AUTH_MODE: "supabase", KIDYCODE_LEARNER_ENROLMENT: "1" },
           d1_databases: [{
             binding: "DB",
             database_name: "kidycode-staging",

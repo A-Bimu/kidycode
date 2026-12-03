@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { clearedSessionCookie, hashAccessKey, makeAccessKey, sessionCookie } from "@/lib/access-keys";
 import { authenticateLearner, databaseError, getDatabase, unauthorized } from "@/lib/server-database";
+import { learnerEnrolmentEnabled } from "@/lib/learner-enrolment-mode";
 
 const courseIds = ["ages-10-12", "ages-13-15", "ages-16-18", "adults"] as const;
 const validAges: Record<(typeof courseIds)[number], readonly number[]> = {
@@ -26,6 +27,9 @@ export async function POST(request: Request) {
     const parsed = learnerSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {
       return Response.json({ error: "Use a nickname, choose the correct learning path and select one website project." }, { status: 400 });
+    }
+    if (learnerEnrolmentEnabled() && parsed.data.courseId !== "adults") {
+      return Response.json({ error: "Ask your parent or guardian to enrol you first." }, { status: 403 });
     }
 
     const id = crypto.randomUUID();

@@ -37,6 +37,7 @@ function finalAssessmentText(summary: Summary["finalAssessment"]): string {
 
 export function ProgressPage({
   course,
+  allowConnectionCodes = true,
   summary,
   loading,
   error,
@@ -46,6 +47,7 @@ export function ProgressPage({
   onOpenPassport,
 }: {
   course: CourseBundle;
+  allowConnectionCodes?: boolean;
   summary: Summary | null;
   loading: boolean;
   error: string;
@@ -235,7 +237,7 @@ export function ProgressPage({
 
       {/* Kept last and deliberately small, so it never competes with the next
           action. Adult learners keep their progress to themselves. */}
-      <GrownUpAccess enabled={course.courseFacts.id !== "adults"} />
+      <GrownUpAccess enabled={course.courseFacts.id !== "adults"} allowConnectionCodes={allowConnectionCodes} />
 
       {/* Available on every path, including adults, because losing a device
           should never mean losing a course. */}

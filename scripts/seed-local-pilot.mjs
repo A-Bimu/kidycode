@@ -73,6 +73,11 @@ if (tableExists("organisations") && !tableExists("member_cohort_assignments")) {
   console.log("  applied 0009_member_cohort_assignments");
 }
 
+if (!tableExists("learner_enrolments")) {
+  db.exec(readFileSync(resolve(root, "drizzle/0010_learner_enrolment.sql"), "utf8"));
+  console.log("  applied 0010_learner_enrolment");
+}
+
 for (const table of ["academic_reviews", "member_cohort_assignments", "cohort_enrolments", "cohorts", "organisation_members", "organisations"]) {
   if (tableExists(table)) db.exec(`DELETE FROM ${table}`);
 }

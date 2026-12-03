@@ -32,6 +32,7 @@ export type GuardianLinkRow = {
   connectedAt: string;
   learnerName: string;
   courseId: string;
+  admissionSerial?: number | null;
 };
 
 export type LearnerConnectionRow = {
@@ -235,11 +236,14 @@ export async function listLearnerConnections(
 export async function listGuardianLinks(
   database: D1Database,
   guardianId: string,
+  includeAdmission = false,
 ): Promise<GuardianLinkRow[]> {
+  const admission = includeAdmission ? ", e.admission_serial AS admissionSerial" : "";
+  const enrolment = includeAdmission ? "LEFT JOIN learner_enrolments e ON e.learner_id = p.id" : "";
   const rows = await database
     .prepare(`SELECT l.link_ref AS linkRef, l.learner_id AS learnerId, l.status, l.connected_at AS connectedAt,
-      p.nickname AS learnerName, p.course_id AS courseId
-      FROM guardian_links l JOIN learner_profiles p ON p.id = l.learner_id
+      p.nickname AS learnerName, p.course_id AS courseId${admission}
+      FROM guardian_links l JOIN learner_profiles p ON p.id = l.learner_id ${enrolment}
       WHERE l.guardian_id = ? AND l.status = 'active'
       ORDER BY l.connected_at DESC`)
     .bind(guardianId)
@@ -253,11 +257,14 @@ export async function resolveGuardianLink(
   database: D1Database,
   guardianId: string,
   linkRef: string,
+  includeAdmission = false,
 ): Promise<GuardianLinkRow | null> {
+  const admission = includeAdmission ? ", e.admission_serial AS admissionSerial" : "";
+  const enrolment = includeAdmission ? "LEFT JOIN learner_enrolments e ON e.learner_id = p.id" : "";
   return await database
     .prepare(`SELECT l.link_ref AS linkRef, l.learner_id AS learnerId, l.status, l.connected_at AS connectedAt,
-      p.nickname AS learnerName, p.course_id AS courseId
-      FROM guardian_links l JOIN learner_profiles p ON p.id = l.learner_id
+      p.nickname AS learnerName, p.course_id AS courseId${admission}
+      FROM guardian_links l JOIN learner_profiles p ON p.id = l.learner_id ${enrolment}
       WHERE l.guardian_id = ? AND l.link_ref = ? AND l.status = 'active'`)
     .bind(guardianId, linkRef)
     .first<GuardianLinkRow>() || null;

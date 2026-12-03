@@ -34,7 +34,20 @@ For the first technical test, use an address already on the Supabase project tea
 ## Check the private staging flow
 
 1. In an Access-authorized browser, open `/guardian` or `/institution` while signed out of KidyCode. Check that it opens `/adult-login` and returns to that page after sign-in. A verified account needs a separate institution membership to see a workspace.
-2. At `/adult-login`, create an adult account, open the confirmation email link in the same browser, and sign in with its password.
-3. Create two synthetic learner profiles and link each from the grown-up dashboard using its learner connection code.
-4. Save a lesson, sign in from a second browser or device, and verify both learners and the saved progress. Open the saved lesson on the new device using a learner transfer code.
-5. Reset the adult password, confirm the new password works, and check that the two connected profiles remain available.
+2. At `/adult-login`, create an adult account, open the confirmation email link in the same browser, and sign in with its password. With Google enabled, repeat using the pilot Google account.
+3. In **Enrolling**, enrol two synthetic learners as a signed-in parent or guardian. Check that each has a distinct admission number and appears immediately in the account.
+4. In a separate learner browser, use the private sign-in code at `/learner-login`. Confirm the age-appropriate course opens. Save a lesson, sign in again with the same code, and confirm progress remains.
+5. Replace a learner’s sign-in code in the guardian dashboard and confirm the previous code and learner session stop working. Check that a different adult account cannot view their progress or replace the code.
+6. Reset the adult password, confirm the new password works, and check that the two enrolled profiles remain available.
+
+### Roll out enrolling on the existing private Worker
+
+Run D1 migrations before activating a version that enables enrolling. The enrolment migration adds a table and leaves existing profiles and progress intact.
+
+```bash
+./node_modules/.bin/wrangler d1 migrations apply DB --config dist/server/wrangler.json --remote
+./node_modules/.bin/wrangler versions upload --config dist/server/wrangler.json --keep-vars
+./node_modules/.bin/wrangler versions deploy '<version ID>@100%' --config dist/server/wrangler.json
+```
+
+Use the ID printed by the upload. Version deployment preserves the existing Worker routes. Confirm the stable URL is still behind the Worker’s **All traffic** Access policy.
