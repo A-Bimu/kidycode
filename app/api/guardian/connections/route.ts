@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { maskEmail } from "@/lib/guardian-identity";
+import { learnerEnrolmentEnabled } from "@/lib/learner-enrolment-mode";
 import {
   createConnectCode,
   listLearnerConnections,
@@ -56,6 +57,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  if (learnerEnrolmentEnabled()) {
+    return Response.json({ error: "Parent access is set up when a learner enrols." }, { status: 409 });
+  }
   try {
     const learner = await authenticateLearner(request);
     if (!learner) return unauthorized();

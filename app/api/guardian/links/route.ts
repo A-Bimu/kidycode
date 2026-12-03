@@ -4,6 +4,8 @@ import { establishGuardian, guardianUnauthorized } from "@/lib/guardian-auth";
 import { normaliseConnectCode } from "@/lib/one-time-codes";
 import { claimConnectCode, listGuardianLinks, revokeGuardianLink } from "@/lib/guardian-links";
 import { databaseError, getDatabase } from "@/lib/server-database";
+import { learnerEnrolmentEnabled } from "@/lib/learner-enrolment-mode";
+import { admissionNumber } from "@/lib/learner-enrolments";
 
 /*
  * Claiming a connection code, and disconnecting again.
@@ -17,16 +19,20 @@ const claimSchema = z.object({ code: z.string().min(1).max(64) });
 const disconnectSchema = z.object({ linkRef: z.string().min(1).max(64) });
 
 async function learnerList(guardianId: string) {
-  const learners = await listGuardianLinks(getDatabase(), guardianId);
+  const learners = await listGuardianLinks(getDatabase(), guardianId, learnerEnrolmentEnabled());
   return learners.map((row) => ({
     linkRef: row.linkRef,
     firstName: row.learnerName,
+    ...(row.admissionSerial ? { admissionNumber: admissionNumber(row.admissionSerial) } : {}),
     courseGroup: courses[row.courseId as keyof typeof courses]?.courseFacts.ageRange || "KidyCode",
     connectedAt: row.connectedAt,
   }));
 }
 
 export async function POST(request: Request) {
+  if (learnerEnrolmentEnabled()) {
+    return Response.json({ error: "Parent access is set up when a learner enrols." }, { status: 409 });
+  }
   try {
     const established = await establishGuardian(request);
     if (!established) return guardianUnauthorized();

@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { learnerEnrolmentEnabled } from "@/lib/learner-enrolment-mode";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Privacy and grown-up information | KidyCode",
@@ -16,6 +19,7 @@ export const metadata: Metadata = {
  */
 
 export default function Privacy() {
+  const enrolling = learnerEnrolmentEnabled();
   return (
     <main className="trust-page">
       <Link className="course-brand" href="/"><span>K</span><b>KidyCode</b></Link>
@@ -32,12 +36,13 @@ export default function Privacy() {
       <section aria-labelledby="stored-heading">
         <h2 id="stored-heading">What is saved for a learner</h2>
         <ul>
-          <li><b>A nickname, an age and a chosen website project.</b> The age decides which learning path the learner starts on, and the project decides what they build. The nickname is shown on their own screens and, in a short form, to a connected grown-up.</li>
+          {enrolling && <li><b>An admission number and a separate internal identifier.</b> KidyCode assigns both at enrolment and saves progress using the internal identifier. The enrolment form asks for the child’s age and the parent or guardian’s confirmation.</li>}
+          <li><b>An age and a website project.</b> The age decides which learning path the learner starts on, and the project decides what they build. Profiles created directly use a nickname.</li>
           <li><b>Activity progress and the time each activity was finished.</b> This is what lets a learner stop and come back later, and what makes the completion record truthful.</li>
           <li><b>Evidence from practice.</b> Counts of attempts, checks passed, hints used and how much of each concept is secure, plus the labels of concepts that need another look. Learner code is not stored in this evidence.</li>
           <li><b>Saved project versions.</b> When a module is finished, the HTML, CSS and JavaScript of the website at that moment is saved, together with the short reflection the learner wrote. This is what the portfolio shows.</li>
           <li><b>Final assessment attempts.</b> The answers chosen, the repaired code, the score and whether the attempt passed. This is how the final check is graded and how the completion record is derived.</li>
-          <li><b>Grown-up connections and one-time codes.</b> Which grown-up is connected, when the connection was made or ended, and one-time codes stored only as digests. A code itself is never stored and never written to logs.</li>
+          <li><b>Grown-up access and sign-in records.</b> Which grown-up is connected, when the connection was made or ended, and a digest of each access code.</li>
           <li><b>The last time the learner was active.</b> This is shown to a connected grown-up so they know the course is still in use.</li>
         </ul>
         <p className="trust-quiet">
@@ -50,8 +55,7 @@ export default function Privacy() {
         <p>
           Progress, project versions and assessment attempts are what make a course work: without them a learner would
           start from the beginning every time, the tutor could not give the right hint, and no completion record could be
-          truthful. Grown-up connections exist so a parent or carer can follow progress when the learner chooses to
-          connect them. Nothing is saved for any other purpose.
+          truthful. Parents and guardians use their own account to follow their learner&apos;s progress.
         </p>
       </section>
 
@@ -59,13 +63,12 @@ export default function Privacy() {
         <h2 id="sessions-heading">How a learner session works</h2>
         <p>
           When a learner starts or moves to a device, KidyCode sets one cookie. It is HttpOnly, so page scripts cannot
-          read it, it is marked Secure and SameSite, and it lasts six months. The cookie holds the profile reference and a
-          long random key; only a hash of that key is stored, so a copy of the database cannot be turned into a working
-          session.
+          read it, it is marked Secure and SameSite, and it lasts six months. KidyCode creates a long random session key
+          and stores its digest.
         </p>
         <p>
           Clearing the device removes that cookie and nothing else. All progress stays saved, and the same profile can be
-          opened again on any device with a transfer code, or by a connected grown-up who creates one for the learner.
+          opened again with the learner’s sign-in code or a transfer code.
         </p>
       </section>
 
@@ -73,7 +76,7 @@ export default function Privacy() {
         <h2 id="grownup-heading">What a connected grown-up can and cannot see</h2>
         <p>A grown-up who is connected to a learner can see:</p>
         <ul>
-          <li>the learner&apos;s first name, the course and the project they chose</li>
+          <li>the learner&apos;s admission number or nickname, their course and their website project</li>
           <li>how many activities are complete, out of the course total</li>
           <li>how many module project versions are saved, out of eight</li>
           <li>whether the final assessment has been passed</li>
@@ -89,22 +92,24 @@ export default function Privacy() {
           <li>learner keys, session cookies, connection codes or any internal identifier</li>
         </ul>
         <p>
-          Grown-up access is read only. A grown-up cannot complete lessons, answer questions, change progress or delete
-          anything.
+          The progress view is read only. A parent or guardian can manage the sign-in code for a child they enrolled.
         </p>
       </section>
 
       <section aria-labelledby="codes-heading">
-        <h2 id="codes-heading">How connection and transfer codes work</h2>
-        <p>
+        <h2 id="codes-heading">{enrolling ? "How learner sign-in works" : "How connection and transfer codes work"}</h2>
+        {enrolling ? <p>
+          A signed-in parent or guardian who confirms they are 18 or older can enrol a child. Their account is linked to
+          the child during enrolment. The child uses their private sign-in code to open lessons. Keep that code private.
+          The parent or guardian can issue a new code if it is lost.
+        </p> : <p>
           A learner creates a connection code on their progress page and reads it to the grown-up they want to connect.
           The code is shown once, lasts ten minutes, works once, and is stored only as a digest. A grown-up cannot search
           for a learner by name, email or identifier: the only way in is a code the learner chose to share.
-        </p>
+        </p>}
         <p>
-          A transfer code works the same way and moves the learner&apos;s profile to another device. Using it signs the
-          previous device out. Both kinds of code are cancelled automatically when a newer one is created, and repeated
-          wrong guesses are limited.
+          A transfer code moves the learner&apos;s profile to another device. It works once, expires after ten minutes,
+          and signs the previous device out.
         </p>
       </section>
 
@@ -113,15 +118,14 @@ export default function Privacy() {
         <ul>
           <li><b>Disconnect a grown-up.</b> A learner can end any connection from Grown-up access on their progress page, and a grown-up can disconnect from their own dashboard. Access ends immediately for both.</li>
           <li><b>Clear this device.</b> This signs the learner out of the browser they are using and changes nothing else. Progress, versions, reflections and assessment attempts all stay saved.</li>
-          <li><b>Delete the profile permanently.</b> This is a separate, deliberate action with a two step confirmation. It removes the profile and every record that belongs to it, revokes grown-up connections, cancels connection and transfer codes, and signs the device out. It cannot be undone, and KidyCode never creates a replacement profile by itself.</li>
+          <li><b>Delete the profile permanently.</b> This is a separate action with a two-step confirmation. It removes the profile, its work, its records and its codes, and signs the device out.</li>
         </ul>
       </section>
 
       <section aria-labelledby="safety-heading">
         <h2 id="safety-heading">Keeping a learner&apos;s own details out of it</h2>
         <p>
-          Learners should use a nickname rather than a full name. A nickname is enough for everything KidyCode does, and
-          it is the only name a connected grown-up sees.
+          Learners can use a nickname in their projects and reflections.
         </p>
         <p>
           Children should not type their school, home address, phone number, email address or exact location anywhere in

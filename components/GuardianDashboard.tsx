@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { GuardianSummary } from "@/lib/guardian-view";
+import { GuardianEnrolling, LearnerEnrolmentReceipt, type LearnerEnrolment } from "@/components/GuardianEnrolling";
 
 /*
  * The guardian dashboard.
@@ -13,7 +14,7 @@ import type { GuardianSummary } from "@/lib/guardian-view";
  * can disconnect, and can change nothing about a learner's work.
  */
 
-type Learner = { linkRef: string; firstName: string; courseGroup: string; connectedAt: string };
+type Learner = { linkRef: string; firstName: string; admissionNumber?: string; courseGroup: string; connectedAt: string };
 type SessionPayload = { guardian: { displayName: string; email: string }; learners: Learner[] };
 
 const SIGN_IN_PATH = "/adult-login";
@@ -36,7 +37,7 @@ function finalAssessmentText(summary: GuardianSummary["finalAssessment"]): strin
   return "Not started";
 }
 
-export function GuardianDashboard() {
+export function GuardianDashboard({ enrolmentEnabled = false }: { enrolmentEnabled?: boolean }) {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [guardian, setGuardian] = useState<SessionPayload["guardian"] | null>(null);
   const [learners, setLearners] = useState<Learner[]>([]);
@@ -47,6 +48,7 @@ export function GuardianDashboard() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [transfer, setTransfer] = useState<{ linkRef: string; code: string; expiresAt: string } | null>(null);
+  const [enrolment, setEnrolment] = useState<LearnerEnrolment | null>(null);
 
   const loadSession = useCallback(async () => {
     try {
@@ -143,6 +145,26 @@ export function GuardianDashboard() {
     }
   }
 
+  async function replaceCode(learner: Learner) {
+    if (!learner.admissionNumber) return;
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch("/api/guardian/enrolments", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "replace-code", linkRef: learner.linkRef }),
+      });
+      const result = await response.json() as { code?: string; error?: string };
+      if (!response.ok || !result.code) throw new Error(result.error || "A replacement code could not be created.");
+      setEnrolment({ admissionNumber: learner.admissionNumber, linkRef: learner.linkRef, code: result.code });
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "A replacement code could not be created.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function disconnect(learner: Learner) {
     setBusy(true);
     setStatus("");
@@ -172,7 +194,7 @@ export function GuardianDashboard() {
     return (
       <main className="guardian-page" aria-busy="true">
         <section className="guardian-head">
-          <p className="kicker">KIDYCODE GROWN-UPS</p>
+          <p className="kicker">{enrolmentEnabled ? "PARENTS AND GUARDIANS" : "KIDYCODE GROWN-UPS"}</p>
           <h1>Checking your account...</h1>
         </section>
       </main>
@@ -183,15 +205,15 @@ export function GuardianDashboard() {
     return (
       <main className="guardian-page">
         <section className="guardian-head">
-          <p className="kicker">KIDYCODE GROWN-UPS</p>
-          <h1>Follow a learner&apos;s progress</h1>
+          <p className="kicker">{enrolmentEnabled ? "PARENTS AND GUARDIANS" : "KIDYCODE GROWN-UPS"}</p>
+          <h1>{enrolmentEnabled ? "Enrolling" : "Follow a learner’s progress"}</h1>
           <p className="guardian-lede">
             Sign in with your KidyCode account to see connected learners. Children keep their separate learner access.
           </p>
-          <a className="primary-button" href={SIGN_IN_PATH}>Sign in with email</a>
-          <p className="guardian-quiet">
+          <a className="primary-button" href={SIGN_IN_PATH}>{enrolmentEnabled ? "Sign in to enrol" : "Sign in with email"}</a>
+          {!enrolmentEnabled && <p className="guardian-quiet">
             After signing in, you will need the one-time code from the learner you look after.
-          </p>
+          </p>}
         </section>
       </main>
     );
@@ -200,19 +222,22 @@ export function GuardianDashboard() {
   return (
     <main className="guardian-page">
       <section className="guardian-head">
-        <p className="kicker">KIDYCODE GROWN-UPS</p>
-        <h1>{guardian?.displayName || "Your learners"}</h1>
-        <p className="guardian-lede">
+        <p className="kicker">{enrolmentEnabled ? "PARENTS AND GUARDIANS" : "KIDYCODE GROWN-UPS"}</p>
+        <h1>{enrolmentEnabled ? "Enrolling" : guardian?.displayName || "Your learners"}</h1>
+        {enrolmentEnabled ? <p className="guardian-lede">Signed in as {guardian?.email}.</p> : <p className="guardian-lede">
           Signed in as {guardian?.email}. This view is read only: you can follow progress and disconnect,
           and nothing here can change a learner&apos;s work.
-        </p>
+        </p>}
         <button className="text-button" type="button" onClick={() => {
           void fetch("/api/adult-auth/logout", { method: "POST", credentials: "same-origin" })
             .then(() => window.location.assign("/adult-login"));
         }}>Sign out</button>
       </section>
 
-      <section className="guardian-connect" aria-labelledby="guardian-connect-heading">
+      {enrolmentEnabled ? <GuardianEnrolling onEnrolled={(details) => {
+        setEnrolment(details);
+        void loadSession();
+      }} /> : <section className="guardian-connect" aria-labelledby="guardian-connect-heading">
         <h2 id="guardian-connect-heading">Add a learner</h2>
         <p className="guardian-quiet">
           Ask the learner to open &quot;Grown-up access&quot; on their progress page, then type the code they show you.
@@ -234,27 +259,32 @@ export function GuardianDashboard() {
             {busy ? "Checking..." : "Connect"}
           </button>
         </form>
-      </section>
+      </section>}
+      {enrolment && <LearnerEnrolmentReceipt details={enrolment} />}
 
       <section className="guardian-learners" aria-labelledby="guardian-learners-heading">
         <h2 id="guardian-learners-heading">Your learners</h2>
         {learners.length === 0
-          ? <p className="guardian-quiet">No learner is connected to this account yet.</p>
+          ? <p className="guardian-quiet">{enrolmentEnabled ? "You haven’t enrolled a learner yet." : "No learner is connected to this account yet."}</p>
           : (
             <ul>
               {learners.map((learner) => (
                 <li key={learner.linkRef}>
                   <div className="guardian-learner-copy">
-                    <b>{learner.firstName}</b>
+                    <b>{learner.admissionNumber || learner.firstName}</b>
                     <small>{learner.courseGroup}, connected {formatWhen(learner.connectedAt)}</small>
                   </div>
                   <div className="guardian-learner-actions">
                     <button className="outline-button" type="button" disabled={busy} onClick={() => void openSummary(learner)}>
                       View progress
                     </button>
-                    <button className="outline-button" type="button" disabled={busy} onClick={() => void createTransfer(learner)}>
-                      Transfer code
-                    </button>
+                    {learner.admissionNumber
+                      ? <button className="outline-button" type="button" disabled={busy} onClick={() => void replaceCode(learner)}>
+                        Replace sign-in code
+                      </button>
+                      : <button className="outline-button" type="button" disabled={busy} onClick={() => void createTransfer(learner)}>
+                        Transfer code
+                      </button>}
                     <button className="text-button" type="button" disabled={busy} onClick={() => void disconnect(learner)}>
                       Disconnect
                     </button>

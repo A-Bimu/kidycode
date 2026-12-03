@@ -28,7 +28,7 @@ function formatWhen(value: string): string {
   return date.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
-export function GrownUpAccess({ enabled }: { enabled: boolean }) {
+export function GrownUpAccess({ enabled, allowConnectionCodes = true }: { enabled: boolean; allowConnectionCodes?: boolean }) {
   const [connections, setConnections] = useState<Connection[]>([]);
   const [issuedCode, setIssuedCode] = useState("");
   const [pendingExpiry, setPendingExpiry] = useState<string | null>(null);
@@ -113,8 +113,10 @@ export function GrownUpAccess({ enabled }: { enabled: boolean }) {
     <section className="grownup" aria-labelledby="grownup-heading">
       <h2 id="grownup-heading">Grown-up access</h2>
       <p className="grownup-lede">
-        A grown-up you trust can follow your progress if you give them a code. They see your progress only,
-        never your code and never your answers. You can end their access whenever you want.
+        {allowConnectionCodes
+          ? "A grown-up you trust can follow your progress if you give them a code."
+          : "Your parent or guardian can follow your progress after enrolling you."}
+        {" "}They see your progress only, never your code and never your answers. You can end their access whenever you want.
       </p>
 
       {loading && <p className="progress-quiet">Opening grown-up access...</p>}
@@ -128,7 +130,7 @@ export function GrownUpAccess({ enabled }: { enabled: boolean }) {
 
       {!loading && !error && (
         <>
-          <div className="grownup-code">
+          {allowConnectionCodes && <div className="grownup-code">
             <div>
               <h3>{issuedCode ? "Your connection code" : pendingExpiry ? "You have a code waiting" : "Connect a grown-up"}</h3>
               {issuedCode
@@ -152,7 +154,7 @@ export function GrownUpAccess({ enabled }: { enabled: boolean }) {
             <button className="primary-button" type="button" disabled={busy} onClick={() => void createCode()}>
               {busy ? "Working..." : issuedCode || pendingExpiry ? "Create a new code" : "Create a code"}
             </button>
-          </div>
+          </div>}
 
           <div className="grownup-connected">
             <h3>Connected grown-ups</h3>

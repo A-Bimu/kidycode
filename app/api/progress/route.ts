@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { courses } from "@/lib/course-catalog";
+import { learnerEnrolmentEnabled } from "@/lib/learner-enrolment-mode";
 import type { Lesson, WorkspaceFiles } from "@/lib/course";
 import { loadLessonEvidence, upsertLessonEvidence } from "@/lib/evidence";
 import { recordConceptRecoveries } from "@/lib/review";
@@ -56,7 +57,9 @@ export async function GET(request: Request) {
     const lessonIds = new Set(course.lessons.map((lesson) => lesson.id));
     const stageIds = new Set(course.stages.map((stage) => stage.id));
     return Response.json({
-      learner,
+      learner: learnerEnrolmentEnabled() && learner.courseId !== "adults"
+        ? { nickname: learner.nickname, age: learner.age, theme: learner.theme, courseId: learner.courseId }
+        : learner,
       progress: progress.results.filter((item) => lessonIds.has(String(item.lessonId))),
       checkpoints: checkpoints.results.filter((item) => stageIds.has(String(item.stageId))),
       exams: exams.results,

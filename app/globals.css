@@ -1035,3 +1035,30 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .kc-facts-wide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .kc-page { padding-top: 2.5rem; }
 }
+
+.guardian-connect .onboarding-form select {
+  width: 100%;
+  min-height: 3rem;
+  padding: .5rem .7rem;
+  border: 2px solid var(--navy);
+  background: var(--white);
+  color: var(--navy);
+  font: inherit;
+}
+.guardian-connect .guardian-confirm-age {
+  display: flex;
+  align-items: flex-start;
+  gap: .65rem;
+  padding: .5rem 0;
+  text-transform: none;
+  letter-spacing: normal;
+  line-height: 1.45;
+}
+.guardian-connect .guardian-confirm-age input {
+  flex: 0 0 1.15rem;
+  width: 1.15rem;
+  min-height: 0;
+  height: 1.15rem;
+  margin: .1rem 0 0;
+  accent-color: var(--navy);
+}

@@ -80,8 +80,8 @@ const allTags = entries.map((entry) => entry.tag);
 /* The store a learner was already using before Assessment V2 (0007) and before the Day 1
  * institution contracts (0008). Each upgrade is proved on its own, so a failure names the
  * migration that caused it. */
-const preV2Tags = allTags.filter((tag) => !tag.startsWith("0007") && !tag.startsWith("0008") && !tag.startsWith("0009"));
-const preDay1Tags = allTags.filter((tag) => !tag.startsWith("0008") && !tag.startsWith("0009"));
+const preV2Tags = allTags.filter((tag) => !tag.startsWith("0007") && !tag.startsWith("0008") && !tag.startsWith("0009") && !tag.startsWith("0010"));
+const preDay1Tags = allTags.filter((tag) => !tag.startsWith("0008") && !tag.startsWith("0009") && !tag.startsWith("0010"));
 
 step("the journal and the migration files agree, in order and one for one", () => {
   assert.equal(journal.dialect, "sqlite", "the journal must describe a SQLite database.");
@@ -92,18 +92,18 @@ step("the journal and the migration files agree, in order and one for one", () =
     files,
     "the journal order must be the file order, so a fresh database migrates deterministically.",
   );
-  assert.equal(allTags[allTags.length - 1], "0009_member_cohort_assignments", "0009 must be the newest migration.");
+  assert.equal(allTags[allTags.length - 1], "0010_learner_enrolment", "0010 must be the newest migration.");
 });
 
 step("no migration is missing, duplicated or renumbered", () => {
   const prefixes = allTags.map((tag) => tag.slice(0, 4));
-  assert.deepEqual(prefixes, ["0000", "0001", "0002", "0003", "0004", "0005", "0006", "0007", "0008", "0009"], "the migration sequence must be complete.");
+  assert.deepEqual(prefixes, ["0000", "0001", "0002", "0003", "0004", "0005", "0006", "0007", "0008", "0009", "0010"], "the migration sequence must be complete.");
   assert.equal(new Set(allTags).size, allTags.length, "a migration may not be listed twice.");
 });
 
 /* ------------------------------------------------------- a fresh database ----- */
 
-step("a fresh local database reaches the current schema from 0000 through 0009", () => {
+step("a fresh local database reaches the current schema from 0000 through 0010", () => {
   const database = open("fresh");
   try {
     for (const tag of allTags) {
@@ -115,6 +115,7 @@ step("a fresh local database reaches the current schema from 0000 through 0009",
       .map((row) => row.name);
     for (const table of [
       "learner_profiles",
+      "learner_enrolments",
       "course_progress",
       "project_checkpoints",
       "exam_attempts",
@@ -141,7 +142,7 @@ step("a fresh local database reaches the current schema from 0000 through 0009",
     ]) {
       assert(tables.includes(table), `the fresh schema is missing ${table}.`);
     }
-    assert.equal(tables.length, 24, `the fresh schema should hold exactly twenty four tables, found ${tables.length}.`);
+    assert.equal(tables.length, 25, `the fresh schema should hold exactly twenty-five tables, found ${tables.length}.`);
     assert.equal(database.prepare("PRAGMA foreign_keys").get().foreign_keys, 1, "foreign keys must be enforced on this store.");
   } finally {
     database.close();
@@ -372,6 +373,8 @@ step("deleting the learner removes every learner-owned row and leaves no orphan"
     apply(database, allTags);
     seedLearner(database, "learner-cascade");
     seedOwnedRows(database, "learner-cascade");
+    database.prepare("INSERT INTO learner_enrolments (learner_id, request_key, sign_in_digest) VALUES (?, ?, ?)")
+      .run("learner-cascade", "request", "digest");
     for (const table of learnerOwnedTables) {
       const before = database.prepare(`SELECT COUNT(*) AS total FROM ${table} WHERE learner_id = ?`).get("learner-cascade").total;
       assert.ok(before > 0, `${table} should hold a row before the delete: ${before}`);
@@ -609,7 +612,7 @@ step("a store from before Day 1 upgrades through 0008 with its rows intact", () 
 step("a store from Day 1 upgrades through 0009 with its institutional rows intact", () => {
   const database = open("assignments-upgrade");
   try {
-    apply(database, allTags.filter((tag) => !tag.startsWith("0009")));
+    apply(database, allTags.filter((tag) => !tag.startsWith("0009") && !tag.startsWith("0010")));
     const before = tablesOf(database);
     assert(before.includes("academic_reviews"), "the pre-0009 store must already hold the Day 1 tables.");
     assert(!before.includes("member_cohort_assignments"), "the pre-0009 store must not hold the assignment table.");

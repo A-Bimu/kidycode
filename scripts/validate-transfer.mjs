@@ -108,7 +108,7 @@ assert(!read("lib/server-database.ts").includes("async function hashAccessKey"),
 /* Nothing secret leaves in a body. */
 const claimRoute = read("app/api/transfer/claim/route.ts");
 assert(claimRoute.includes("Response.json({\n      transferred: true,\n      coursePath:"), "A successful claim must answer with the course path.");
-assert(claimRoute.includes('response.headers.append("set-cookie", sessionCookie(outcome.learnerId, outcome.newAccessKey))'),
+assert(/response\.headers\.append\("set-cookie",[^;]+enrolledSessionCookie\(outcome\.newAccessKey\)[^;]+sessionCookie\(outcome\.learnerId, outcome\.newAccessKey\)\);/.test(claimRoute),
   "The new access key may only travel in the cookie.");
 for (const leak of ["accessKey:", "accessHash", "learnerId:", "cookieValue", "newAccessKey,"]) {
   assert(!claimRoute.includes(leak), `The claim response must not include ${leak}`);

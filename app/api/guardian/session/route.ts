@@ -2,6 +2,8 @@ import { courses } from "@/lib/course-catalog";
 import { establishGuardian, guardianUnauthorized } from "@/lib/guardian-auth";
 import { guardianDisplay } from "@/lib/guardian-identity";
 import { listGuardianLinks } from "@/lib/guardian-links";
+import { learnerEnrolmentEnabled } from "@/lib/learner-enrolment-mode";
+import { admissionNumber } from "@/lib/learner-enrolments";
 import { databaseError, getDatabase } from "@/lib/server-database";
 
 /*
@@ -17,12 +19,13 @@ export async function GET(request: Request) {
     const established = await establishGuardian(request);
     if (!established) return guardianUnauthorized();
 
-    const learners = await listGuardianLinks(getDatabase(), established.account.id);
+    const learners = await listGuardianLinks(getDatabase(), established.account.id, learnerEnrolmentEnabled());
     return Response.json({
       guardian: guardianDisplay(established.account),
       learners: learners.map((row) => ({
         linkRef: row.linkRef,
         firstName: row.learnerName,
+        ...(row.admissionSerial ? { admissionNumber: admissionNumber(row.admissionSerial) } : {}),
         courseGroup: courses[row.courseId as keyof typeof courses]?.courseFacts.ageRange || "KidyCode",
         connectedAt: row.connectedAt,
       })),

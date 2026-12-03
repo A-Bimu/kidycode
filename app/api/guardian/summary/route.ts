@@ -4,6 +4,8 @@ import { establishGuardian, guardianUnauthorized } from "@/lib/guardian-auth";
 import { resolveGuardianLink } from "@/lib/guardian-links";
 import { toGuardianSummary } from "@/lib/guardian-view";
 import { loadLearnerSummary } from "@/lib/progress-view";
+import { learnerEnrolmentEnabled } from "@/lib/learner-enrolment-mode";
+import { admissionNumber } from "@/lib/learner-enrolments";
 import { databaseError, getDatabase } from "@/lib/server-database";
 
 /*
@@ -35,7 +37,7 @@ export async function GET(request: Request) {
     }
 
     const database = getDatabase();
-    const link = await resolveGuardianLink(database, established.account.id, parsed.data.link);
+    const link = await resolveGuardianLink(database, established.account.id, parsed.data.link, learnerEnrolmentEnabled());
     if (!link) {
       return Response.json({ error: "That learner is not connected to you." }, { status: 403 });
     }
@@ -65,7 +67,7 @@ export async function GET(request: Request) {
 
     return Response.json({
       summary: toGuardianSummary(summary, {
-        firstName: link.learnerName,
+        firstName: link.admissionSerial ? admissionNumber(link.admissionSerial) : link.learnerName,
         courseGroup: course.courseFacts.ageRange,
       }),
     });

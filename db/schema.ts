@@ -15,6 +15,13 @@ export const learnerProfiles = sqliteTable(
   (table) => [uniqueIndex("learner_profiles_access_hash_unique").on(table.accessHash)],
 );
 
+export const learnerEnrolments = sqliteTable("learner_enrolments", {
+  admissionSerial: integer("admission_serial").primaryKey({ autoIncrement: true }),
+  learnerId: text("learner_id").notNull().references(() => learnerProfiles.id, { onDelete: "cascade" }).unique(),
+  requestKey: text("request_key").notNull().unique(),
+  signInDigest: text("sign_in_digest").notNull().unique(),
+});
+
 export const courseProgress = sqliteTable(
   "course_progress",
   {
