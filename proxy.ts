@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { adultSignInPath, isAdultDestination } from "@/lib/adult-auth-routes";
+import { adultSignInPath, isProtectedAdultDestination } from "@/lib/adult-auth-routes";
 import { readInstitutionIdentity } from "@/lib/institution-identity";
 
 export async function proxy(request: Request) {
   const { pathname } = new URL(request.url);
   const destination = pathname.replace(/\.rsc$/, "").replace(/\/$/, "");
-  if (!isAdultDestination(destination)) return NextResponse.next();
+  if (!isProtectedAdultDestination(destination)) return NextResponse.next();
 
   const headers = { "cache-control": "private, no-store" };
   if (await readInstitutionIdentity(request)) return NextResponse.next({ headers });
