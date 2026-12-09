@@ -811,11 +811,18 @@ export function LearningApp({ course, enrolmentEnabled = false }: { course: Cour
   if (loadError) {
     return <main className="loading-page load-error" role="alert"><div className="loading-mark">K</div><h1>We could not open your saved course.</h1><p>{loadError}</p><button className="primary-button" type="button" onClick={() => window.location.reload()}>Try again</button></main>;
   }
-  if (!session) return enrolmentEnabled ? <LearnerSignIn /> : <Onboarding course={course} onCreated={setSession} />;
+  if (!session) {
+    /* With enrolment on, young learners sign in with the code their guardian was given.
+     * The Adults course keeps self-service setup, and the server requires a verified
+     * adult account for it. */
+    return enrolmentEnabled && courseFacts.id !== "adults"
+      ? <LearnerSignIn />
+      : <Onboarding course={course} onCreated={setSession} />;
+  }
 
   const learnerCourseId = inferredCourseId(session.learner);
   if (learnerCourseId !== courseFacts.id) {
-    return <CourseMismatch learner={session.learner} requestedCourse={course} onReset={() => setSession(null)} />;
+    return <CourseMismatch learner={session.learner} requestedCourse={course} allowSwitch={!enrolmentEnabled} onReset={() => setSession(null)} />;
   }
   if (view === "exam") return <ExamPanel course={course} onBack={() => setView("course")} />;
   if (view === "assessment") {
@@ -1420,7 +1427,7 @@ function QuestionList({ questions, answers, setAnswers, showFeedback }: { questi
   );
 }
 
-function CourseMismatch({ learner, requestedCourse, onReset }: { learner: Learner; requestedCourse: CourseBundle; onReset: () => void }) {
+function CourseMismatch({ learner, requestedCourse, allowSwitch, onReset }: { learner: Learner; requestedCourse: CourseBundle; allowSwitch: boolean; onReset: () => void }) {
   const learnerCourseId = inferredCourseId(learner);
   const [message, setMessage] = useState("");
   const [deleting, setDeleting] = useState(false);
@@ -1493,12 +1500,19 @@ function CourseMismatch({ learner, requestedCourse, onReset }: { learner: Learne
         <p>{learner.nickname}&apos;s saved work is kept in another KidyCode path. Open that course to continue exactly where you stopped.</p>
         <div className="mismatch-actions">
           <a className="primary-button" href={courseRoutes[learnerCourseId]}>Open my saved course</a>
-          <button className="outline-button" type="button" disabled={deleting} onClick={() => setConfirming(true)} data-testid="reset-start">
-            {`Start ${requestedCourse.courseFacts.ageRange} instead`}
-          </button>
+          {allowSwitch && (
+            <button className="outline-button" type="button" disabled={deleting} onClick={() => setConfirming(true)} data-testid="reset-start">
+              {`Start ${requestedCourse.courseFacts.ageRange} instead`}
+            </button>
+          )}
         </div>
+        {!allowSwitch && (
+          <p className="mismatch-safety" data-testid="switch-locked">
+            Each profile stays on the course it was set up for. A parent or guardian can enrol a learner in a different course.
+          </p>
+        )}
 
-        {confirming && (
+        {allowSwitch && confirming && (
           <div className="mismatch-warning" role="group" aria-labelledby="mismatch-warning-heading">
             <h2 id="mismatch-warning-heading">Starting a new path clears this device</h2>
             <p>
@@ -1544,6 +1558,7 @@ function Onboarding({ course, onCreated }: { course: CourseBundle; onCreated: (s
   const [age, setAge] = useState(courseFacts.ages[0]);
   const [project, setProject] = useState<ProjectId>(projectChoices[0].id);
   const [message, setMessage] = useState("");
+  const [signInPath, setSignInPath] = useState("");
   const [saving, setSaving] = useState(false);
   const preview = useMemo(() => buildPreview(fillProjectTokens({
     html: "<header><h1>{{TITLE}}</h1></header><main><p>{{INTRO}}</p><section class=\"cards\"><article class=\"card\">{{ITEM1}}</article><article class=\"card\">{{ITEM2}}</article><article class=\"card\">{{ITEM3}}</article></section></main>",
@@ -1561,7 +1576,8 @@ function Onboarding({ course, onCreated }: { course: CourseBundle; onCreated: (s
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ nickname, age, theme: project, courseId: courseFacts.id }),
       });
-      const data = await response.json() as Session & { error?: string };
+      const data = await response.json() as Session & { error?: string; signInPath?: string };
+      if (data.signInPath?.startsWith("/adult-login?")) setSignInPath(data.signInPath);
       if (!response.ok || !data.learner) throw new Error(data.error || "The learner profile could not be created.");
       onCreated(data);
     } catch (error) {
@@ -1587,6 +1603,7 @@ function Onboarding({ course, onCreated }: { course: CourseBundle; onCreated: (s
         {courseFacts.ages.length > 1 && <fieldset><legend>Age</legend><div className="age-options">{courseFacts.ages.map((value) => <label key={value}><input type="radio" name="age" checked={age === value} onChange={() => setAge(value)} /><span>{value}</span></label>)}</div></fieldset>}
         <fieldset className="theme-options"><legend>Choose the website you will build</legend>{projectChoices.map((option) => <label key={option.id}><input type="radio" name="project" checked={project === option.id} onChange={() => setProject(option.id)} /><span><b>{option.title}</b><small>{option.pitch}</small></span></label>)}</fieldset>
         {message && <p className="form-message is-error" role="alert">{message}</p>}
+        {signInPath && <a className="outline-button" href={signInPath} data-testid="adult-sign-in">Sign in as an adult</a>}
         <button className="primary-button" type="submit" disabled={saving}>{saving ? "Preparing the editor..." : "Start the first HTML lesson"}</button>
         <p className="privacy-note">The profile stores only a nickname, age group, course path and project choice.</p>
       </form>

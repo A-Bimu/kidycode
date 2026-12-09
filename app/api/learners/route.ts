@@ -2,6 +2,9 @@ import { z } from "zod";
 import { clearedSessionCookie, hashAccessKey, makeAccessKey, sessionCookie } from "@/lib/access-keys";
 import { authenticateLearner, databaseError, getDatabase, unauthorized } from "@/lib/server-database";
 import { learnerEnrolmentEnabled } from "@/lib/learner-enrolment-mode";
+import { adultSignInPath } from "@/lib/adult-auth-routes";
+import { readInstitutionIdentity } from "@/lib/institution-identity";
+import { isSameOriginMutation } from "@/lib/kidycode-adult-session";
 
 const courseIds = ["ages-10-12", "ages-13-15", "ages-16-18", "adults"] as const;
 const validAges: Record<(typeof courseIds)[number], readonly number[]> = {
@@ -28,8 +31,22 @@ export async function POST(request: Request) {
     if (!parsed.success) {
       return Response.json({ error: "Use a nickname, choose the correct learning path and select one website project." }, { status: 400 });
     }
-    if (learnerEnrolmentEnabled() && parsed.data.courseId !== "adults") {
-      return Response.json({ error: "Ask your parent or guardian to enrol you first." }, { status: 403 });
+    if (learnerEnrolmentEnabled()) {
+      if (parsed.data.courseId !== "adults") {
+        return Response.json({ error: "Ask your parent or guardian to enrol you first." }, { status: 403 });
+      }
+      /* With enrolment on, young learners only exist through a guardian. An Adults
+       * profile is the one self-service path, so it needs a verified adult account:
+       * otherwise any child could choose "Adults" and leave guardian oversight. */
+      if (!isSameOriginMutation(request)) {
+        return Response.json({ error: "Request origin rejected." }, { status: 403 });
+      }
+      if (!(await readInstitutionIdentity(request))) {
+        return Response.json({
+          error: "Sign in with your adult KidyCode account to start the Adults course.",
+          signInPath: adultSignInPath("/learn/adults"),
+        }, { status: 401 });
+      }
     }
 
     const id = crypto.randomUUID();
